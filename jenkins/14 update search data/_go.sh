@@ -1,2 +1,2 @@
 #!/bin/bash
-echo Valio!
+psql -U osm osm < recreate_search_map.tab
