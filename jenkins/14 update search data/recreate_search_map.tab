@@ -23,7 +23,7 @@ create table public.search_map as
      and "addr:contact" is null
   union all
   select id * 3 + 2 AS id
-        ,attr->>'type' AS type
+        ,type
         ,attr->>'name' AS name
         ,attr->>'address' AS address
         ,attr
