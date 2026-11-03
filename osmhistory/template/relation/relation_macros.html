@@ -4,6 +4,9 @@
               <nobr><code>visible: {{relation.visible}}</code></nobr>
               <nobr><code>timestamp: {{relation.timestamp}}</code></nobr>
               <nobr><code>version: {{relation.version}}</code></nobr>
+              {%- if relation.membersSkipped %}
+              <nobr><code>members: {{relation.members | length}} (too many, members history not loaded)</code></nobr>
+              {%- endif %}
             </div>
           {%- endmacro %}
 

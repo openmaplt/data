@@ -18,6 +18,14 @@ jinja_environment = jinja2.Environment(
     loader=jinja2.FileSystemLoader(os.path.dirname(__file__)),
     autoescape=jinja2.select_autoescape(['html', 'xml']))
 
+# Cached loading errors older than this are retried (e.g. OSM API 429)
+ERROR_RETRY_INTERVAL = 600
+
+
+def isStaleError(obj):
+    return isinstance(obj, ObjectLoadingError) and \
+        time() - getattr(obj, 'errorTime', 0) > ERROR_RETRY_INTERVAL
+
 # --- Background Task Workers ---
 
 
@@ -76,6 +84,8 @@ async def changeset_details(
         background_tasks: BackgroundTasks):
     client = OsmApiClient()
     changeset = getCachedObject("changeset", changesetId, -1)
+    if isStaleError(changeset):
+        changeset = None
 
     if changeset is None:
         saveObjectToCache(ObjectLoadingInfo(time()), "changeset", changesetId)
@@ -115,6 +125,8 @@ async def changeset_details(
 async def changeset_map(changesetId: int, background_tasks: BackgroundTasks):
     client = OsmApiClient()
     changeset = getCachedObject("changeset", changesetId, -1)
+    if isStaleError(changeset):
+        changeset = None
 
     if changeset is None:
         saveObjectToCache(ObjectLoadingInfo(time()), "changeset", changesetId)
@@ -191,6 +203,8 @@ async def way_version_page(
         background_tasks: BackgroundTasks):
     client = OsmApiClient()
     way = getCachedObject("way", wayId, wayVersion)
+    if isStaleError(way):
+        way = None
 
     if way is None:
         saveObjectToCache(ObjectLoadingInfo(time()), "way", wayId, wayVersion)
@@ -239,6 +253,8 @@ async def relation_version_page(
         background_tasks: BackgroundTasks):
     client = OsmApiClient()
     relation = getCachedObject("relation", relationId, relationVersion)
+    if isStaleError(relation):
+        relation = None
 
     if relation is None:
         saveObjectToCache(

@@ -18,6 +18,15 @@ API_RELATION_URL = "https://www.openstreetmap.org/api/0.6/relation/%d"
 API_RELATION_HISTORY_URL = "https://www.openstreetmap.org/api/0.6/relation/%d/history"
 API_RELATION_VERSION_URL = "https://www.openstreetmap.org/api/0.6/relation/%d/%d"
 
+# OSM API usage policy requires an identifying User-Agent
+USER_AGENT = "osmhistory/1.0 (+https://openmap.lt)"
+MAX_ATTEMPTS = 6
+MAX_RETRY_DELAY = 300  # seconds
+RETRY_STATUS_CODES = [429, 500, 502, 503, 504]
+
+_session = requests.Session()
+_session.headers.update({"User-Agent": USER_AGENT})
+
 
 def remove_whilespace_nodes(node, unlink=False):
     """Removes all of the whitespace-only text decendants of a DOM node.
@@ -54,26 +63,31 @@ class OsmApiClient(object):
         this.requestsCount += 1
         this.requestsUrls.append(url)
 
-        try:
-            response = requests.get(url, timeout=120)
-            response.raise_for_status()
-            data = response.content
-            xmlDom = parseString(data)
-            remove_whilespace_nodes(xmlDom)
-        except requests.exceptions.HTTPError as error:
-            if error.response.status_code in [403, 404, 410]:
-                return None  # object is deleted
-            raise error
-        except requests.exceptions.RequestException as error:
-            # Retry (XXX: looks ugly)
-            time.sleep(20)
-            response = requests.get(url, timeout=120)
-            response.raise_for_status()
-            data = response.content
-            xmlDom = parseString(data)
-            remove_whilespace_nodes(xmlDom)
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            delay = min(10 * 2 ** (attempt - 1), MAX_RETRY_DELAY)
+            try:
+                response = _session.get(url, timeout=120)
+            except requests.exceptions.RequestException as error:
+                if attempt == MAX_ATTEMPTS:
+                    raise error
+                print(f"Request to {url} failed ({error}), retrying in {delay}s")
+                time.sleep(delay)
+                continue
 
-        return xmlDom
+            if response.status_code in [403, 404, 410]:
+                return None  # object is deleted
+            if response.status_code in RETRY_STATUS_CODES and attempt < MAX_ATTEMPTS:
+                retryAfter = response.headers.get("Retry-After", "")
+                if retryAfter.isdigit():
+                    delay = min(int(retryAfter), MAX_RETRY_DELAY)
+                print(f"HTTP {response.status_code} for {url}, retrying in {delay}s")
+                time.sleep(delay)
+                continue
+
+            response.raise_for_status()
+            xmlDom = parseString(response.content)
+            remove_whilespace_nodes(xmlDom)
+            return xmlDom
 
     def initCache(this):
         this._cache = dict()
@@ -160,7 +174,7 @@ class OsmApiClient(object):
                     osmObj._id, changeset.created_at)
             elif isinstance(osmObj, Relation):
                 osmObj.prevVersion = this.getRelationVersion(
-                    osmObj._id, osmObj.version - 1)
+                    osmObj._id, osmObj.version - 1, skipLarge=True)
             else:
                 raise Exception('Unknown OSM Object:' + repr(osmObj))
             OsmObject.findTagsDiff(
@@ -181,7 +195,7 @@ class OsmApiClient(object):
                     osmObj._id, osmObj.version - 1)
             elif isinstance(osmObj, Relation):
                 prevVersion = this.getRelationVersion(
-                    osmObj._id, osmObj.version - 1)
+                    osmObj._id, osmObj.version - 1, skipLarge=True)
             else:
                 raise Exception('Unknown OSM Object:' + repr(osmObj))
             if prevVersion is not None:
@@ -412,7 +426,9 @@ class OsmApiClient(object):
         this.addToCache(foundWay, foundWay.version)
         return foundWay
 
-    def getRelationVersion(this, relationId, version):
+    def getRelationVersion(this, relationId, version, skipLarge=False):
+        """skipLarge: do not load members history of relations
+        having more than MAX_RELATION_MEMBERS members"""
         relation = this.cached(relationId, version)
         if relation is not None:
             return relation
@@ -422,6 +438,13 @@ class OsmApiClient(object):
         # parse relation
         relation.parseDom(xmlDom.getElementsByTagName('relation')[0])
         # raise Exception("relation has %d members "%len(relation.members))
+
+        if skipLarge and relation.isLarge():
+            print(f"Skipping members history of large Relation {relationId} "
+                  f"({len(relation.members)} members)")
+            relation.skipRefs()
+            this.addToCache(relation, version)
+            return relation
 
         # now we have to load all ways and nodes at relation.timestamp
         nodeRefs, wayRefs, relationRefs = relation.getReferences()

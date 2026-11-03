@@ -7,6 +7,9 @@ API_RELATION_URL = "https://www.openstreetmap.org/api/0.6/relation/%d"
 
 OSM_TIME_FORMAT = '%Y-%m-%dT%H:%M:%SZ'
 
+# Members history of larger relations is not loaded for changesets
+MAX_RELATION_MEMBERS = 50
+
 
 def mergeReferences(refs1, refs2):
     return (refs1[0] + refs2[0],
@@ -165,12 +168,17 @@ class Changeset(OsmObject):
     def getReferences(this):
         references = ([], [], [])
         for osmObject in chain(this.created, this.modified, this.deleted):
+            if isinstance(osmObject, Relation) and osmObject.isLarge():
+                continue
             references = mergeReferences(references, osmObject.getReferences())
         return references
 
     def resolveRefs(this, objectsDict):
         for osmObject in chain(this.created, this.modified, this.deleted):
-            osmObject.resolveRefs(objectsDict)
+            if isinstance(osmObject, Relation) and osmObject.isLarge():
+                osmObject.skipRefs()
+            else:
+                osmObject.resolveRefs(objectsDict)
 
 
 class Node(OsmObject):
@@ -333,6 +341,16 @@ class Relation(OsmObject):
         this.nodes = nodes
         this.ways = ways
         this.relations = relations
+
+    def isLarge(this):
+        return len(this.members) > MAX_RELATION_MEMBERS
+
+    def skipRefs(this):
+        """Leave members unresolved to avoid loading their history"""
+        this.membersSkipped = True
+        this.nodes = []
+        this.ways = []
+        this.relations = []
 
     def renderWith(this, renderer, *args, **kwargs):
         # raise Exception("relation.renderWith: "+repr(args)+repr(kwargs));
