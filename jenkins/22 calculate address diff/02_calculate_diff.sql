@@ -39,7 +39,7 @@ begin
                            else ''
                       end AS type
                      ,geom_type
-                     ,st_distance(st_transform(geom, 3346), st_transform(c.geom, 3346)) distance
+                     ,round(st_distance(st_transform(geom, 3346), st_transform(c.geom, 3346))) distance
                      ,geom
                  from address.address_osm
                 where c.city = city
