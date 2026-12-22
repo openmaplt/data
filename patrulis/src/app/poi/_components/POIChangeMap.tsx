@@ -8,6 +8,7 @@ import {
   NavigationControl,
   ScaleControl,
 } from 'react-map-gl/maplibre';
+import '@/lib/maplibreWorker';
 
 interface POIChangeMapProps {
   lat: number;
