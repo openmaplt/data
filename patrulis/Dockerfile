@@ -1,5 +1,7 @@
 # Build stage
 FROM node:22-alpine AS builder
+# Pull in Alpine security fixes that the base image does not ship yet
+RUN apk upgrade --no-cache
 WORKDIR /app
 
 # Install dependencies
@@ -15,6 +17,8 @@ RUN npm run build
 
 # Production stage
 FROM node:22-alpine AS runner
+# Pull in Alpine security fixes that the base image does not ship yet
+RUN apk upgrade --no-cache
 WORKDIR /app
 
 # Install curl for healthcheck
