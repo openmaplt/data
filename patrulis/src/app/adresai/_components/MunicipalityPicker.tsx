@@ -31,7 +31,7 @@ export default function MunicipalityPicker({
       >
         {municipalities.map((m) => (
           <option key={m.id} value={m.id}>
-            {m.name}
+            {m.name} ({m.diffCount})
           </option>
         ))}
       </select>

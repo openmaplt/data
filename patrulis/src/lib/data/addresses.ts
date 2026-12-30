@@ -4,6 +4,7 @@ export type Municipality = {
   id: number;
   code: string;
   name: string;
+  diffCount: number;
 };
 
 export type AddressDiffItem = {
@@ -24,7 +25,10 @@ export async function getMunicipalitiesForAdmin(
   username: string,
 ): Promise<Municipality[]> {
   const result = await db.query(
-    `SELECT s.id, s.sav_kod AS code, s.pavadinimas AS name
+    `SELECT s.id, s.sav_kod AS code, s.pavadinimas AS name,
+            (SELECT count(*)::int
+               FROM address.address_diff ad
+              WHERE ad.sav_kod = s.sav_kod) AS "diffCount"
        FROM patrulis.admin_savivaldybes asv
        JOIN patrulis.admins a ON a.id = asv.admin_id
        JOIN address.savivaldybes s ON s.id = asv.savivaldybe_id
