@@ -1,3 +1,12 @@
+begin;
+
+do $$
+begin
+  if (select count(1) from address.status) <> 1 then
+    raise exception 'Nežinoma savivaldybė (address.status): adresų šaltinio atnaujinimas nepavyko arba dar vyksta';
+  end if;
+end$$;
+
 drop table if exists address.address_osm;
 create table address.address_osm as
   select osm_id
@@ -31,3 +40,12 @@ create table address.address_osm as
 create index address_osm_gix on address.address_osm using gist(geom);
 create index address_osm_csh_idx on address.address_osm (city,street,housenumber);
 create index address_osm_id_idx on address.address_osm (osm_id);
+
+do $$
+begin
+  if not exists (select 1 from address.address_osm) then
+    raise exception 'Nerasta nė vieno OSM adreso savivaldybėje %', (select sav_kod from address.status);
+  end if;
+end$$;
+
+commit;

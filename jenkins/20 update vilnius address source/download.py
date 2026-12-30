@@ -8,7 +8,10 @@ session = requests.Session()
 # 1. Get total count
 count_params = {"where": "1=1", "returnCountOnly": "true", "f": "json"}
 count_response = session.get(base_url, params=count_params)
+count_response.raise_for_status()
 total_count = count_response.json()["count"]
+if total_count == 0:
+    raise SystemExit("KLAIDA: serveris grąžino 0 adresų")
 print(f"Total records to fetch: {total_count}")
 
 # 2. Define the exact fields we want to request
@@ -31,18 +34,25 @@ with open("vilnius_addr.ndjson", "w", encoding="utf-8") as f:
         params["resultOffset"] = offset
 
         response = session.get(base_url, params=params)
+        response.raise_for_status()
         data = response.json()
 
-        if "features" in data:
-            for feature in data["features"]:
-                # Clean and lowercase properties
-                props = feature.get("properties", {})
-                feature["properties"] = {
-                    field.lower(): props.get(field) for field in requested_fields
-                }
+        # ArcGIS klaidas grąžina su HTTP 200, todėl reikia tikrinti turinį
+        if "features" not in data:
+            raise SystemExit(f"KLAIDA: offset {offset}: {data.get('error', data)}")
 
-                # Write the feature as a single line, followed by a newline character
-                f.write(json.dumps(feature, ensure_ascii=False) + "\n")
-                total_saved += 1
+        for feature in data["features"]:
+            # Clean and lowercase properties
+            props = feature.get("properties", {})
+            feature["properties"] = {
+                field.lower(): props.get(field) for field in requested_fields
+            }
+
+            # Write the feature as a single line, followed by a newline character
+            f.write(json.dumps(feature, ensure_ascii=False) + "\n")
+            total_saved += 1
+
+if total_saved != total_count:
+    raise SystemExit(f"KLAIDA: atsiųsta {total_saved} adresų iš {total_count}")
 
 print(f"Successfully saved {total_saved} features line-by-line to 'vilnius_addr_cleaned.ndjson'")

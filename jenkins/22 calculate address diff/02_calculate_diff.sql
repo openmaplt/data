@@ -19,7 +19,13 @@ l_r float;
 l_add_tags text;
 begin
   select sav_kod into l_sav_kod from address.status;
+  if l_sav_kod is null then
+    raise exception 'Nežinoma savivaldybė: address.status tuščia';
+  end if;
   raise notice 'Skaičiuojama savivaldybė %', l_sav_kod;
+  if not exists (select 1 from address.address_source) then
+    raise exception 'Savivaldybės % adresų šaltinis tuščias', l_sav_kod;
+  end if;
   delete from address.address_diff where sav_kod = l_sav_kod;
   update address.address_osm set addr_found = null;
   raise notice 'Pasiruošta skaičiavimui';
