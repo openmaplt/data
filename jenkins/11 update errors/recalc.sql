@@ -55,3 +55,5 @@ select error51();
 select error52();
 select error53();
 select error54();
+select error55();
+select error56();
