@@ -197,8 +197,8 @@ begin
   -- Kada tikrinti kitą kartą: radus skirtumų - kitą dieną, neradus - vis rečiau (ne rečiau kaip kas 15 dienų)
   update address.savivaldybes
      set last_check = now()
-        ,next_delay = case when exists (select 1 from address.address_diff where sav_kod = l_sav_kod) then 1
-                           else least(coalesce(next_delay, 1) + 2, 15)
+        ,next_delay = case when exists (select 1 from address.address_diff where sav_kod = l_sav_kod) then 0
+                           else least(coalesce(next_delay, 0) + 2, 15)
                       end
    where sav_kod = l_sav_kod;
 end$$;
